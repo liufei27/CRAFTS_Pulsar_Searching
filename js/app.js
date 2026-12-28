@@ -16,6 +16,16 @@
   var LIVE = null;
   var PULSARS = D.pulsars || [];
   var ATNF = D.atnf || [];
+  var MDWARFS = (D.mdwarfs || []).map(function (row) {
+    return {
+      ra: row[0], dec: row[1], name: row[2], id: row[3], spectralType: row[4],
+      distance: row[5], properMotionRA: row[6], properMotionDec: row[7], radialVelocity: row[8],
+      searchName: normalizeStarName(row[2]), searchId: normalizeStarName(row[3])
+    };
+  });
+  var MDWARF_COLOR = '#ff7878';
+  var PULSAR_COLOR = 'rgba(54, 173, 123, 0.9)';
+  var RADIO_LABEL_COLOR = 'rgba(170, 235, 255, 0.9)';
   var RADIO = (D.radio || []).map(function (o) {
     var p1 = o.ra.split(':'), p2 = o.dec.replace('−', '-').split(':');
     var sign = p2[0].charAt(0) === '-' ? -1 : 1;
@@ -45,7 +55,7 @@
 
   var state = {
     kind: 'eq',
-    layers: { plan: true, observed: true, atnf: true, pulsars: true, milky: true, grid: true, labels: true, za: true, zenith: true, sun: true, radio: true },
+    layers: { plan: true, observed: true, atnf: true, pulsars: true, mdwarfs: false, milky: true, grid: true, labels: true, za: true, zenith: false, sun: false, radio: false },
     hover: null,
     selected: null,
     view: { s: 1, tx: 0, ty: 0 },
@@ -64,6 +74,8 @@
   var milkyPath = null;
   var framePath = null;
   var obsPaths = [];
+  var mdwarfPoints = [];
+  var pulsarPoints = [];
   var pyPerDeg = 5;
 
   /* ---------------- 天顶（FAST 站址正上方） ---------------- */
@@ -248,6 +260,12 @@
   function rebuild() {
     if (state.W < 10 || state.H < 10) return;
     state.proj = A.createProjection(state.kind, state.W, state.H);
+    mdwarfPoints = MDWARFS.map(function (star) {
+      return state.proj.project(star.ra, star.dec);
+    });
+    pulsarPoints = PULSARS.map(function (pulsar) {
+      return state.proj.project(pulsar[0], pulsar[1]);
+    });
     buildPaths();
     schedule();
   }
@@ -283,8 +301,9 @@
     if (state.layers.za) drawZA(v);
     if (state.layers.plan) drawPlan(v);
     if (state.layers.atnf) drawCatalog(v, ATNF, 'rgba(170,180,200,0.6)', 1.3);
-    if (state.layers.pulsars) drawCatalog(v, PULSARS, 'rgba(255,120,120,0.85)', 1.9);
+    if (state.layers.pulsars) drawCatalog(v, pulsarPoints, PULSAR_COLOR, 1.9, true);
     if (state.layers.observed) drawObserved(v);
+    if (state.layers.mdwarfs) drawCatalog(v, mdwarfPoints, hexA(MDWARF_COLOR, 0.85), 1.65, true);
     if (state.layers.zenith) drawZenith(v);
     if (state.layers.sun) drawSun(v);
     if (state.layers.radio) drawRadio(v);
@@ -419,7 +438,7 @@
     ctx.restore();
   }
 
-  function drawCatalog(v, list, color, rBase) {
+  function drawCatalog(v, list, color, rBase, projected) {
     if (!list.length) return;
     var proj = state.proj;
     var r = Math.max(0.18, rBase / v.s);   // 屏幕上恒为 rBase 像素，不随缩放变大
@@ -428,7 +447,7 @@
     ctx.fillStyle = color;
     ctx.beginPath();
     for (var i = 0; i < list.length; i++) {
-      var p = proj.project(list[i][0], list[i][1]);
+      var p = projected ? list[i] : proj.project(list[i][0], list[i][1]);
       ctx.moveTo(p[0] + r, p[1]);
       ctx.arc(p[0], p[1], r, 0, twoPi);
     }
@@ -443,7 +462,7 @@
       var s = o.strip;
       var isAct = act && act.type === 'observed' && act.strip === s;
       if (isAct) return;                 // 高亮由 drawActive 统一绘制，避免露出原来的彩色描边
-      var dim = !!act;
+      var dim = act && act.type !== 'mdwarf' && act.type !== 'pulsar';
       var col = STATUS_COLOR[s.status] || '#4f9dff';
 
       // 纯色填充，不描边
@@ -456,6 +475,19 @@
   function drawActive(v) {
     var act = activeItem();
     if (!act || act.type === 'zenith' || act.type === 'sun' || act.type === 'radio') return;
+    if (act.type === 'mdwarf' || act.type === 'pulsar') {
+      var isPulsar = act.type === 'pulsar';
+      var point = isPulsar ? state.proj.project(act.src[0], act.src[1])
+        : state.proj.project(act.src.ra, act.src.dec);
+      ctx.save();
+      ctx.strokeStyle = isPulsar ? PULSAR_COLOR : MDWARF_COLOR;
+      ctx.lineWidth = 1.5 / v.s;
+      ctx.beginPath();
+      ctx.arc(point[0], point[1], 6 / v.s, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+      return;
+    }
     var paths = [];
     if (act.type === 'plan') {
       paths.push(makeBand(state.proj, 0, 360, DECS[act.index], HALF_H, 2));
@@ -572,7 +604,7 @@
       ctx.lineWidth = 3;
       ctx.strokeStyle = 'rgba(5,9,16,0.9)';
       ctx.strokeText(name, p[0] + 9, p[1] + 9);
-      ctx.fillStyle = 'rgba(170, 235, 255, 0.9)';
+      ctx.fillStyle = RADIO_LABEL_COLOR;
       ctx.fillText(name, p[0] + 9, p[1] + 9);
     });
   }
@@ -681,6 +713,19 @@
     return r >= start - tol || r <= (end - 360) + tol;
   }
 
+  function pickCatalogPoint(points, bx, by, limit) {
+    var nearest = null;
+    for (var i = 0; i < points.length; i++) {
+      var dx = bx - points[i][0], dy = by - points[i][1];
+      var distance = dx * dx + dy * dy;
+      if (distance < limit) {
+        nearest = { index: i, distance: distance };
+        limit = distance;
+      }
+    }
+    return nearest;
+  }
+
   function pick(bx, by) {
     var proj = state.proj;
     if (!proj) return null;
@@ -730,6 +775,12 @@
       }
     }
 
+    var radiusSquared = Math.pow(4 / state.view.s, 2);
+    var dwarf = state.layers.mdwarfs && pickCatalogPoint(mdwarfPoints, bx, by, radiusSquared);
+    var pulsar = state.layers.pulsars && pickCatalogPoint(pulsarPoints, bx, by, dwarf ? dwarf.distance : radiusSquared);
+    if (pulsar) return { type: 'pulsar', src: PULSARS[pulsar.index] };
+    if (dwarf) return { type: 'mdwarf', src: MDWARFS[dwarf.index] };
+
     var best = null, bestDist = Infinity;
 
     STRIPS.forEach(function (s) {
@@ -760,7 +811,7 @@
     if (!a || !b) return a === b;
     if (a.type !== b.type) return false;
     if (a.type === 'zenith' || a.type === 'sun') return true;
-    if (a.type === 'radio') return a.src === b.src;
+    if (a.type === 'radio' || a.type === 'mdwarf' || a.type === 'pulsar') return a.src === b.src;
     if (a.type === 'plan') return a.index === b.index;
     return a.strip === b.strip;
   }
@@ -788,8 +839,76 @@
     return sign + d + '°' + (m < 10 ? '0' + m : m) + '′';
   }
 
+  function escapeHTML(text) {
+    return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  function mdwarfTitle(star) {
+    return '<span class="dot mdwarf"></span>' + escapeHTML(star.name);
+  }
+
+  function measurementRow(label, measurement, unit) {
+    var text = '—';
+    if (measurement && measurement[0] != null) {
+      text = String(measurement[0]).replace('-', '−');
+      if (measurement[1] != null) text += ' ± ' + measurement[1];
+      text += ' ' + unit;
+    }
+    return '<div><dt>' + label + '</dt><dd>' + text + '</dd></div>';
+  }
+
+  function mdwarfDetails(star) {
+    var gal = A.eq2gal(star.ra, star.dec);
+    return '<dl>' +
+      '<div><dt>Karmn</dt><dd>' + escapeHTML(star.id) + '</dd></div>' +
+      '<div><dt>' + t('tip.spectralType') + '</dt><dd>' + escapeHTML(star.spectralType) + '</dd></div>' +
+      '<div><dt>RA (J2000)</dt><dd>' + fmtRA(star.ra / 15) + ', ' + star.ra.toFixed(5) + '°</dd></div>' +
+      '<div><dt>Dec (J2000)</dt><dd>' + fmtDec(star.dec) + ', ' + star.dec.toFixed(5) + '°</dd></div>' +
+      '<div><dt>gl</dt><dd>' + gal[0].toFixed(2) + '°</dd></div>' +
+      '<div><dt>gb</dt><dd>' + fmtDeg(gal[1]) + '</dd></div>' +
+      measurementRow(t('tip.distance'), star.distance, 'pc') +
+      measurementRow(t('tip.properMotion') + ' μ<sub>α</sub> cos δ', star.properMotionRA, 'mas/yr') +
+      measurementRow(t('tip.properMotion') + ' μ<sub>δ</sub>', star.properMotionDec, 'mas/yr') +
+      measurementRow(t('tip.radialVelocity'), star.radialVelocity, 'km/s') +
+      '</dl>';
+  }
+
+  function pulsarTitle(pulsar) {
+    return '<span class="sw sw-psr"></span>' + escapeHTML(pulsar[2]);
+  }
+
+  function pulsarDetails(pulsar) {
+    var ra = pulsar[0], dec = pulsar[1];
+    var gal = A.eq2gal(ra, dec);
+    // 同一 CRAFTS 坐标的记录重合在一个星点上，逐条保留周期、DM 和状态。
+    var entries = pulsar[7] == null ? [pulsar] : PULSARS.filter(function (row) {
+      return row[0] === ra && row[1] === dec;
+    });
+    return '<dl>' +
+      '<div><dt>RA (J2000)</dt><dd>' + fmtRA(ra / 15) + '</dd></div>' +
+      '<div><dt>Dec (J2000)</dt><dd>' + fmtDec(dec) + '</dd></div>' +
+      '<div><dt>gl</dt><dd>' + gal[0].toFixed(2) + '°</dd></div>' +
+      '<div><dt>gb</dt><dd>' + fmtDeg(gal[1]) + '</dd></div>' +
+      entries.map(function (row) {
+        var suffix = row[7] == null ? '' : ' (#' + row[7] + ')';
+        return measurementRow('DM' + suffix, [row[4]], 'pc cm<sup>−3</sup>') +
+          measurementRow(t('pulsar.period') + suffix, [row[3]], 'ms') +
+          '<div><dt>' + t('pulsar.system') + suffix + '</dt><dd>' + t('pulsar.' + (row[5] || 'unknown')) + '</dd></div>' +
+          (row[6] && row[6] !== row[2] ? '<div><dt>ATNF</dt><dd>' + escapeHTML(row[6]) + '</dd></div>' : '');
+      }).join('') +
+      '</dl>';
+  }
+
   function tipHTML(hit) {
     if (!hit) return '';
+    if (hit.type === 'pulsar') {
+      return '<div class="tt-head">' + pulsarTitle(hit.src) + '</div>' + pulsarDetails(hit.src);
+    }
+    if (hit.type === 'mdwarf') {
+      return '<div class="tt-head">' + mdwarfTitle(hit.src) + '</div>' + mdwarfDetails(hit.src) +
+        '<div class="tt-note">CARMENCITA</div>';
+    }
     if (hit.type === 'radio') {
       var ro = hit.src, rg = A.eq2gal(ro.ra, ro.dec);
       return '' +
@@ -890,6 +1009,13 @@
   function infoHTML(hit) {
     if (!hit) {
       return '<div class="info-empty">' + t('info.empty') + '</div>';
+    }
+    if (hit.type === 'pulsar') {
+      return '<div class="info"><h3>' + pulsarTitle(hit.src) + '</h3>' + pulsarDetails(hit.src) + '</div>';
+    }
+    if (hit.type === 'mdwarf') {
+      return '<div class="info"><h3>' + mdwarfTitle(hit.src) + '</h3>' + mdwarfDetails(hit.src) +
+        '<a href="https://doi.org/10.26093/cds/vizier.36920206" target="_blank" rel="noopener noreferrer">CARMENCITA</a></div>';
     }
     if (hit.type === 'radio') {
       var ro2 = hit.src, rg2 = A.eq2gal(ro2.ra, ro2.dec);
@@ -1036,7 +1162,9 @@
       var s = hit.strip;
       var ra = A.norm360(s.raStartH * 15 + s.durH * 15 / 2);
       focusOn(ra, s.dec, 4.2);
-    } else {
+    } else if (hit.type === 'mdwarf') {
+      focusOn(hit.src.ra, hit.src.dec, 4.2);
+    } else if (hit.type === 'plan') {
       focusOn(180, DECS[hit.index], 2.4);
     }
   }
@@ -1089,6 +1217,24 @@
     return null;
   }
 
+  function normalizeStarName(name) {
+    return name.toLowerCase().replace(/\s+/g, '').replace(/[−–]/g, '-');
+  }
+
+  function findMDwarfs(query) {
+    var value = normalizeStarName(query);
+    if (value.length < 2) return [];
+    var exact = [], partial = [];
+    MDWARFS.forEach(function (star) {
+      if (star.searchId === value || star.searchName === value) {
+        exact.push(star);
+      } else if (star.searchName.indexOf(value) >= 0 || star.searchId.indexOf(value) >= 0) {
+        partial.push(star);
+      }
+    });
+    return exact.concat(partial);
+  }
+
   function resolveQuery(q) {
     q = (q || '').trim();
     if (!q) return null;
@@ -1119,7 +1265,8 @@
       var s2 = observedAtDec(k2);
       return s2 ? { type: 'observed', strip: s2 } : { type: 'plan', index: k2 };
     }
-    return null;
+    var star = findMDwarfs(q)[0];
+    return star ? { type: 'mdwarf', src: star } : null;
   }
 
   function runSearch() {
@@ -1132,9 +1279,18 @@
       $('#suggest').classList.remove('show');
       return;
     }
-    hint.textContent = t('hint.query');
-    hint.style.color = '';
+    selectSearchHit(hit);
+  }
+
+  function selectSearchHit(hit) {
+    $('#qhint').textContent = t('hint.query');
+    $('#qhint').style.color = '';
     $('#suggest').classList.remove('show');
+    if (hit.type === 'mdwarf') {
+      setLayer($('#layers button[data-layer="mdwarfs"]'), true);
+      state.hover = null;
+      tooltip.classList.remove('show');
+    }
     select(hit);
   }
 
@@ -1145,18 +1301,29 @@
     var hits = STRIPS.filter(function (s) {
       return s.id.toLowerCase().indexOf(q) >= 0 || s.project.toLowerCase().indexOf(q) >= 0;
     }).slice(0, 6);
-    if (!hits.length) { box.classList.remove('show'); return; }
-    box.innerHTML = hits.map(function (s) {
+    var stars = findMDwarfs(q).slice(0, 6 - hits.length);
+    if (!hits.length && !stars.length) { box.classList.remove('show'); return; }
+    var stripButtons = hits.map(function (s) {
       return '<button data-id="' + s.id + '">' + s.id +
         ' <span class="s-meta">· ' + s.project + ' · ' + s.obsDate + '</span></button>';
-    }).join('');
+    });
+    var starButtons = stars.map(function (star, index) {
+      return '<button type="button" data-star="' + index + '">' + escapeHTML(star.name) +
+        ' <span class="s-meta">· ' + escapeHTML(star.id) + ' · ' + escapeHTML(star.spectralType) + '</span></button>';
+    });
+    box.innerHTML = stripButtons.concat(starButtons).join('');
     box.classList.add('show');
     Array.prototype.forEach.call(box.querySelectorAll('button'), function (b) {
       b.addEventListener('click', function () {
-        var strip = STRIPS.filter(function (s) { return s.id === b.dataset.id; })[0];
-        select({ type: 'observed', strip: strip });
-        $('#q').value = strip.id;
-        box.classList.remove('show');
+        if (b.hasAttribute('data-star')) {
+          var star = stars[Number(b.dataset.star)];
+          $('#q').value = star.name;
+          selectSearchHit({ type: 'mdwarf', src: star });
+        } else {
+          var strip = STRIPS.filter(function (s) { return s.id === b.dataset.id; })[0];
+          $('#q').value = strip.id;
+          selectSearchHit({ type: 'observed', strip: strip });
+        }
       });
     });
   }
@@ -1385,6 +1552,18 @@
     $('#obsCount').textContent = STRIPS.length + ' ' + t('unit.strips');
   }
 
+  function setLayer(button, visible) {
+    var layer = button.dataset.layer;
+    state.layers[layer] = visible;
+    button.classList.toggle('on', visible);
+    if (button.hasAttribute('aria-pressed')) button.setAttribute('aria-pressed', String(visible));
+    if (!visible && state.selected &&
+        ((layer === 'mdwarfs' && state.selected.type === 'mdwarf') ||
+         (layer === 'pulsars' && state.selected.type === 'pulsar'))) {
+      state.selected = null;
+    }
+  }
+
   function bindUI() {
     var seg = $('#projseg');
     seg.addEventListener('click', function (e) {
@@ -1407,8 +1586,7 @@
       var b = e.target.closest('.chip');
       if (!b) return;
       var k = b.dataset.layer;
-      state.layers[k] = !state.layers[k];
-      b.classList.toggle('on', state.layers[k]);
+      setLayer(b, !state.layers[k]);
       if (k === 'radio') buildRadioList();
       state.hover = null;
       tooltip.classList.remove('show');

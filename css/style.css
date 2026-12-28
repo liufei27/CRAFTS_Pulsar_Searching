@@ -266,6 +266,7 @@ html, body {
 .dot.partial { background: var(--partial); box-shadow: 0 0 8px rgba(245,185,66,.6); }
 .dot.running { background: var(--running); box-shadow: 0 0 8px rgba(110,168,255,.65); }
 .dot.idle { background: var(--idle); }
+.dot.mdwarf { background: #ff7878; }
 
 .card {
   border: 1px solid #1b2842;
@@ -424,8 +425,9 @@ html, body {
   .stage { flex: 1 1 auto; }
 }
 
-.sw-psr { width: 11px; height: 11px; border-radius: 50%; background: rgba(255,120,120,.85); }
+.sw-psr { width: 11px; height: 11px; border-radius: 50%; background: rgba(54, 173, 123, .9); }
 .sw-atnf { width: 9px; height: 9px; border-radius: 50%; background: rgba(165,175,195,.85); }
+.sw-mdwarf { width: 9px; height: 9px; border-radius: 50%; background: rgba(255,120,120,.85); }
 
 .tt-hex {
   width: 11px; height: 11px;
@@ -501,6 +503,7 @@ html, body {
   display: inline-block;
 }
 
+.sublayer[hidden] { display: none; }
 .sublayer {
   display: flex;
   flex-wrap: wrap;
