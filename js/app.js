@@ -1272,10 +1272,8 @@
   function runSearch() {
     var q = $('#q').value;
     var hit = resolveQuery(q);
-    var hint = $('#qhint');
     if (!hit) {
-      hint.textContent = t('err.notfound');
-      hint.style.color = '#e08d8d';
+      $('#qhint').hidden = false;
       $('#suggest').classList.remove('show');
       return;
     }
@@ -1283,8 +1281,7 @@
   }
 
   function selectSearchHit(hit) {
-    $('#qhint').textContent = t('hint.query');
-    $('#qhint').style.color = '';
+    $('#qhint').hidden = true;
     $('#suggest').classList.remove('show');
     if (hit.type === 'mdwarf') {
       setLayer($('#layers button[data-layer="mdwarfs"]'), true);
@@ -1599,7 +1596,10 @@
       if (e.key === 'Enter') { e.preventDefault(); runSearch(); }
       if (e.key === 'Escape') { $('#suggest').classList.remove('show'); }
     });
-    $('#q').addEventListener('input', function (e) { renderSuggest(e.target.value); });
+    $('#q').addEventListener('input', function (e) {
+      $('#qhint').hidden = true;
+      renderSuggest(e.target.value);
+    });
 
     $('#refresh').addEventListener('click', refreshFromDocs);
 

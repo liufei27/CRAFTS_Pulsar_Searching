@@ -146,7 +146,7 @@ html, body {
 }
 .search button:hover { border-color: var(--accent); }
 
-.hintline { margin-top: 7px; font-size: 13px; color: #5b6c8c; }
+#qhint { margin-top: 7px; font-size: 13px; color: #e08d8d; }
 
 .suggest { margin-top: 8px; display: none; }
 .suggest.show { display: block; }

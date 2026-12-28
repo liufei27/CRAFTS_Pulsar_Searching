@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CRAFTS 条带天区查询 · FAST 19 波束漂移扫描</title>
-<link rel="stylesheet" href="css/style.css?v=20261202c">
+<link rel="stylesheet" href="css/style.css?v=202612281431">
 </head>
 <body>
 <div class="app">
@@ -26,13 +26,13 @@
     </header>
 
     <section class="block">
-      <label class="label" for="q" data-i18n="label.query">条带或 M 矮星</label>
+      <label hidden for="q" data-i18n="label.query">搜索</label>
       <div class="search">
         <input id="q" type="text" autocomplete="off" spellcheck="false"
                data-i18n-ph="ph.query" placeholder="Dec-0409 / #117 / GJ 1002">
         <button id="go" data-i18n="btn.locate">定位</button>
       </div>
-      <div class="hintline" id="qhint" data-i18n="hint.query">条带编号、#序号 0–221、M 矮星名称或 Karmn 编号</div>
+      <div id="qhint" role="status" data-i18n="err.notfound" hidden></div>
       <div id="suggest" class="suggest"></div>
     </section>
 
@@ -129,11 +129,11 @@
       : null
   };
 </script>
-<script src="js/data.js?v=20261202c"></script>
-<script src="js/mdwarfs.js?v=20261202c"></script>
-<script src="js/live.js?v=20261202c"></script>
-<script src="js/i18n.js?v=20261202c"></script>
-<script src="js/astro.js?v=20261202c"></script>
-<script src="js/app.js?v=20261202c"></script>
+<script src="js/data.js?v=202612281431"></script>
+<script src="js/mdwarfs.js?v=202612281431"></script>
+<script src="js/live.js?v=202612281431"></script>
+<script src="js/i18n.js?v=202612281431"></script>
+<script src="js/astro.js?v=202612281431"></script>
+<script src="js/app.js?v=202612281431"></script>
 </body>
 </html>
