@@ -7,7 +7,7 @@
   var DICT = {
     zh: {
       'doc.title': 'CRAFTS 条带天区查询 · FAST 19 波束漂移扫描',
-      'brand.title': 'FAST 19 波束漂移扫描同时巡天<br>覆盖可视化',
+      'brand.title': 'FAST 19 波束漂移扫描同时巡天<br>脉冲星搜索',
       'brand.sub': '19 波束漂移扫描巡天覆盖可视化',
       'label.query': '搜索',
       'ph.query': 'Dec-0409 / #117 / GJ 1002',
@@ -46,7 +46,6 @@
       'label.detail': '详情',
       'info.empty': '在图上悬停，或输入条带编号或星名定位',
       'foot.plan': '计划条带 222 条 · Dec −13.9° ~ +65.9°',
-      'foot.src': '数据来源于CRAFTS 官网',
       'foot.sync.on': '数据更新于',
       'foot.sync.check': '检查',
       'foot.sync.none': '尚未同步腾讯文档',
@@ -108,7 +107,7 @@
     },
     en: {
       'doc.title': 'CRAFTS Strip Sky Coverage · FAST 19-beam drift scan',
-      'brand.title': 'FAST 19-beam simultaneous<br>drift-scan coverage',
+      'brand.title': 'FAST 19-beam drift-scan survey<br>Pulsar search',
       'brand.sub': 'FAST 19-beam drift-scan survey footprint',
       'label.query': 'Search',
       'ph.query': 'Dec-0409 / #117 / GJ 1002',
@@ -147,7 +146,6 @@
       'label.detail': 'Details',
       'info.empty': 'Hover on the map, or enter a strip ID or star name',
       'foot.plan': '222 planned strips · Dec −13.9° ~ +65.9°',
-      'foot.src': 'Data source: CRAFTS official website',
       'foot.sync.on': 'Updated',
       'foot.sync.check': 'checked',
       'foot.sync.none': 'Not synced with Tencent Docs',
